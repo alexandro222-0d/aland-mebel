@@ -22,12 +22,20 @@ function drawPlan() {
   }
   const w = dimensionA.valueAsNumber, h = dimensionB.valueAsNumber;
   const kitchen = kind === 'kitchen';
+  const corner = kitchen && layout.value === 'corner';
+  const wing = document.querySelector('#wing-width').valueAsNumber;
+  document.querySelector('#corner-controls').hidden = !corner;
   if (kitchen) kitchenDepths.set(active + ':' + layout.value, dimensionB.value);
   configurations.set(active, [dimensionA.value, dimensionB.value, edges.map(e => e.checked)]);
   const info = document.querySelector('#plan-info');
   if (![w,h].every(n => Number.isInteger(n) && n > 0 && n <= 20000)) {
     plan.replaceChildren();
     info.textContent = 'Введите оба размера от 1 до 20 000 мм.';
+    return;
+  }
+  if (corner && (!Number.isInteger(wing) || wing <= 0 || wing >= w)) {
+    plan.replaceChildren();
+    info.textContent = 'Ширина крыла должна быть больше нуля и меньше длины основной стены.';
     return;
   }
   const scale = Math.min(285/w,150/h,kind === 'cut' ? .32 : .085);
@@ -43,7 +51,9 @@ function drawPlan() {
     drawing = '<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" fill="none" stroke="#777" stroke-dasharray="4 3"/>';
     drawing += counter(x,y,width,layout.value === 'straight' ? height : depth);
     if (['corner','u','peninsula'].includes(layout.value)) {
-      drawing += counter(x,y+depth,depth,height-depth);
+      const wingWidth = corner ? wing * scale : depth;
+      const wingX = corner && document.querySelector('#corner-side').value === 'right' ? x + width - wingWidth : x;
+      drawing += counter(wingX,y+depth,wingWidth,height-depth);
     }
     if (layout.value === 'u') drawing += counter(x+width-depth,y+depth,depth,height-depth);
     if (layout.value === 'parallel') drawing += counter(x,y+height-depth,width,depth);
@@ -60,6 +70,8 @@ function drawPlan() {
 
 function updateKitchenDepth() {
   document.querySelector('#dim-b').textContent = layout.value === 'straight' ? 'Глубина ряда, мм' : 'Общая глубина, мм';
+  document.querySelector('#dim-a').textContent = layout.value === 'corner' ? 'Длина основной стены, мм' : 'Ширина, мм';
+  if (layout.value === 'corner') document.querySelector('#dim-b').textContent = 'Длина бокового крыла, мм';
   dimensionB.value = kitchenDepths.get(active + ':' + layout.value) ?? (layout.value === 'straight' ? 600 : 2400);
 }
 
@@ -117,7 +129,7 @@ removePart.addEventListener('click', () => {
   partChoice.focus();
 });
 for (const input of [partName, partCount]) input.addEventListener('input', drawPlan);
-for(const input of [dimensionA,dimensionB,...edges])input.addEventListener('input',drawPlan);
+for(const input of [dimensionA,dimensionB,document.querySelector('#corner-side'),document.querySelector('#wing-width'),...edges])input.addEventListener('input',drawPlan);
 const kitchenLayouts = new Map();
 layout.addEventListener('change', () => {
   kitchenLayouts.set(active, layout.value);
